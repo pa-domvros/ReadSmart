@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Read Smart! — Interactive EFL Reading Awareness</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --text:#0f172a; --muted:#576077;
+    --card:#ffffff; --border:#e6e8ef;
+    --accent:#0ea5e9; --accent2:#8b5cf6;
+    --good:#16a34a; --bad:#e11d48;
+    --radius:16px; --shadow:0 10px 28px rgba(2,6,23,.08);
+  }
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1100px;margin:0 auto;padding:22px 16px 90px}
+
+  header{display:block;margin-top:6px;margin-bottom:8px}
+  h1{margin:0;font-size:clamp(28px,4vw,40px);line-height:1.1;
+      background:linear-gradient(90deg,var(--accent2),var(--accent));
+      -webkit-background-clip:text;background-clip:text;color:transparent;font-weight:900}
+  .sub{color:var(--muted)}
+  .pill{display:inline-block;border:1px solid var(--border);padding:4px 10px;border-radius:999px;margin:6px 6px 0 0;font-size:12px;background:#eef6ff;color:#0b3a63}
+
+  .topnav{position:sticky;top:0;z-index:1000;background:rgba(255,255,255,.9);
+          backdrop-filter:blur(8px);border-bottom:1px solid var(--border)}
+  .topnav .inner{max-width:1100px;margin:0 auto;display:flex;gap:10px;align-items:center;padding:10px 16px}
+  .brand{font-weight:900;letter-spacing:.2px}
+  .brand span{font-weight:500;color:var(--muted)}
+  .spacer{flex:1}
+  .navbtn{appearance:none;border:1px solid var(--border);background:#ffffff;color:var(--text);
+          padding:8px 12px;border-radius:999px;cursor:pointer;font-weight:600;font-size:14px;transition:.2s}
+  .navbtn:hover,.navbtn.active{background:linear-gradient(90deg,#e0f2fe,#ede9fe);border-color:#c6d0ff}
+  .navbtn.locked{opacity:.4;cursor:not-allowed}
+
+  .scorebar{margin-top:14px;background:#ffffff;border:1px solid var(--border);border-radius:14px;
+            padding:10px 14px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow)}
+  .bar{flex:1;height:10px;border-radius:999px;background:#eef2ff;overflow:hidden;border:1px solid #dbe2ff}
+  .bar>span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+
+  .grid{display:grid;gap:18px}
+  @media(min-width:900px){ .grid{grid-template-columns:1.1fr .9fr} }
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .card h2{margin:0;padding:16px 18px;border-bottom:2px solid var(--border);font-size:22px;font-weight:900;color:#0b1030}
+  .card .body{padding:18px}
+  .hint{color:var(--muted);font-size:14px}
+
+  .imgframe{border-radius:14px;overflow:hidden;border:1px solid var(--border);background:#f3f6ff}
+  .imgframe img{display:block;width:100%;height:auto}
+  figure{margin:0} figcaption{padding:10px 12px;color:var(--muted);font-size:13px}
+
+  .flex{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .btn{cursor:pointer;border:1px solid var(--border);background:#ffffff;color:var(--text);
+       padding:10px 14px;border-radius:12px;transition:.2s;font-weight:700}
+  .btn.small{padding:6px 10px;font-size:13px}
+  .btn:hover{transform:translateY(-1px);background:#f7f9ff}
+  .btn.good{background:#ecfdf5;border-color:#bbf7d0}
+  .btn.bad{background:#fff1f2;border-color:#fecdd3}
+
+  .model-text{line-height:1.65}
+  .model-text mark{background:#e0f2fe;border:1px solid #bae6fd;color:#052e4e;padding:0 .2em;border-radius:6px}
+
+  .mcq{display:grid;gap:10px;margin:10px 0}
+  .mcq button{justify-content:space-between;display:flex;align-items:center}
+  .feedback{margin-top:8px;min-height:22px;font-weight:800}
+  .goodtxt{color:var(--good)} .badtxt{color:var(--bad)}
+  .tag{font-size:12px;opacity:.8}
+
+  .two-col{display:grid;gap:14px}
+  @media(min-width:720px){ .two-col{grid-template-columns:1fr 1fr} }
+  details{background:#f8fafc;border:1px dashed var(--border);border-radius:12px;padding:12px 14px}
+  details[open]{background:#f1f5f9}
+  details summary{cursor:pointer;font-weight:800}
+
+  .checklist label{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+  .checklist input{transform:translateY(2px)}
+  .footer{margin-top:28px;color:var(--muted);font-size:13px;text-align:center}
+
+  section[id]{scroll-margin-top:90px}
+  .locked{display:none}
+
+  .bank{display:grid;gap:14px}
+  @media(min-width:1160px){ .bank{grid-template-columns:repeat(4,1fr)} }
+  @media(min-width:760px) and (max-width:1159px){ .bank{grid-template-columns:repeat(3,1fr)} }
+  .bank .cardlet{border:1px solid var(--border);border-radius:12px;background:#fff;box-shadow:var(--shadow);overflow:hidden}
+  .cardlet img{width:100%;height:150px;object-fit:cover}
+  .cardlet .inner{padding:12px}
+  .title{font-weight:800;margin:0 0 6px}
+  .meta{font-size:12px;color:#64748b}
+
+  #topBtn{position:fixed;right:16px;bottom:16px;z-index:1200;
+    display:none;padding:10px 12px;border-radius:999px;
+    background:linear-gradient(90deg,var(--accent),var(--accent2));
+    color:#fff;border:none;box-shadow:var(--shadow);font-weight:900;cursor:pointer}
+</style>
+</head>
+<body>
+
+  <nav class="topnav">
+    <div class="inner">
+      <div class="brand">Read Smart! <span>Interactive EFL Reading</span></div>
+      <div class="spacer"></div>
+      <button class="navbtn active" data-goto="#library">Text Bank</button>
+      <button class="navbtn locked" data-goto="#getready">Get Ready</button>
+      <button class="navbtn locked" data-goto="#model">Model Text</button>
+      <button class="navbtn locked" data-goto="#gist">Read for Gist</button>
+      <button class="navbtn locked" data-goto="#work">Work it Out</button>
+      <button class="navbtn locked" data-goto="#tools">Use Tools</button>
+      <button class="navbtn locked" data-goto="#reflect">Check &amp; Reflect</button>
+      <button class="navbtn locked" data-goto="#challenge">Challenge</button>
+    </div>
+  </nav>
+
+  <div class="wrap">
+    <header>
+      <h1>Read Smart! <span style="font-weight:500;color:inherit;opacity:.65;background:none;-webkit-text-fill-color:initial">An Interactive EFL Reading Awareness Page</span></h1>
+      <div class="sub">
+        Follow the 5-step Reading Cycle:
+        <span class="pill">Get Ready</span><span class="pill">Read for Gist</span><span class="pill">Work it Out</span>
+        <span class="pill">Use Tools</span><span class="pill">Check &amp; Reflect</span>
+      </div>
+    </header>
+
+    <!-- Text Bank -->
+    <section id="library" class="card">
+      <h2>Reading Text Bank</h2>
+      <div class="body">
+        <div class="flex" style="margin-bottom:10px">
+          <label for="chooser" class="hint"><strong>Choose a model text</strong> to load it into the activities:</label>
+          <select id="chooser" class="btn small" style="min-width:320px">
+            <option value="">— Select a text —</option>
+            <optgroup label="Curious History">
+              <option value="poison">Poison & Antidote</option>
+              <option value="dance">The Dancing Plague of 1518</option>
+              <option value="animals">Animals on Trial</option>
+              <option value="medicine">Corpse Medicine</option>
+              <option value="coffin">Safety Coffins & Taphophobia</option>
+              <option value="stool">The Most Intimate Job in the Kingdom</option>
+              <option value="ordeal">Trial by Ordeal</option>
+            </optgroup>
+            <optgroup label="Human Kindness">
+              <option value="officer">He Stayed</option>
+              <option value="puppy">Just Like Me</option>
+              <option value="bikers">Highway Guardians</option>
+              <option value="letter">The Boy Who Carried the Letter</option>
+            </optgroup>
+          </select>
+          <button class="btn small" id="applyChoice">Use selection</button>
+        </div>
+
+        <div class="bank">
+          <!-- existing history cards (short) -->
+          <div class="cardlet" data-key="poison"><img src="vomit.jpg" alt=""><div class="inner"><p class="title">Poison & Antidote</p><p class="meta">A medieval “trick” to keep husbands loyal.</p><button class="btn small use">Use this text</button></div></div>
+          <div class="cardlet" data-key="dance"><img src="dancing.avif" alt=""><div class="inner"><p class="title">The Dancing Plague of 1518</p><p class="meta">Hundreds danced for weeks.</p><button class="btn small use">Use this text</button></div></div>
+          <div class="cardlet" data-key="animals"><img src="animals.avif" alt=""><div class="inner"><p class="title">Animals on Trial</p><p class="meta">Courts once charged pigs, rats—even insects.</p><button class="btn small use">Use this text</button></div></div>
+          <div class="cardlet" data-key="medicine"><img src="medicine.webp" alt=""><div class="inner"><p class="title">Corpse Medicine</p><p class="meta">Skull powder, blood & mummia.</p><button class="btn small use">Use this text</button></div></div>
+          <div class="cardlet" data-key="coffin"><img src="coffin.jpeg" alt=""><div class="inner"><p class="title">Safety Coffins</p><p class="meta">Bells, tubes & escape lids.</p><button class="btn small use">Use this text</button></div></div>
+          <div class="cardlet" data-key="stool"><img src="kingdom.jpeg" alt=""><div class="inner"><p class="title">The Most Intimate Job</p><p class="meta">Power via private access.</p><button class="btn small use">Use this text</button></div></div>
+          <div class="cardlet" data-key="ordeal"><img src="trial.jpeg" alt=""><div class="inner"><p class="title">Trial by Ordeal</p><p class="meta">Hot iron, boiling water.</p><button class="btn small use">Use this text</button></div></div>
+
+          <!-- new kindness cards -->
+          <div class="cardlet" data-key="officer"><img src="policeman.jpg" alt=""><div class="inner"><p class="title">He Stayed</p><p class="meta">Quiet protection after the bell.</p><button class="btn small use">Use this text</button></div></div>
+          <div class="cardlet" data-key="puppy"><img src="puppy.jpg" alt=""><div class="inner"><p class="title">Just Like Me</p><p class="meta">Girl & puppy with matching courage.</p><button class="btn small use">Use this text</button></div></div>
+          <div class="cardlet" data-key="bikers"><img src="motorcyclists.webp" alt=""><div class="inner"><p class="title">Highway Guardians</p><p class="meta">Bikers protect a child.</p><button class="btn small use">Use this text</button></div></div>
+          <div class="cardlet" data-key="letter"><img src="boy-letter.jpg" alt=""><div class="inner"><p class="title">The Boy Who Carried the Letter</p><p class="meta">France, 1942.</p><button class="btn small use">Use this text</button></div></div>
+        </div>
+
+        <p class="hint" style="margin-top:10px">Tip: You can switch texts at any time—the activities adapt automatically.</p>
+      </div>
+    </section>
+
+    <div class="scorebar" aria-live="polite">
+      <strong>Activity score:</strong>
+      <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+      <div><span id="score">0</span>/<span id="total">0</span></div>
+      <button class="btn small" onclick="resetAll()">Reset</button>
+    </div>
+
+    <div class="grid">
+      <!-- Step 1 -->
+      <section id="getready" class="card locked">
+        <h2>1) Get Ready</h2>
+        <div class="body">
+          <div class="two-col">
+            <figure class="imgframe">
+              <img id="modelImg" src="" alt="Preview image" style="display:none">
+              <figcaption id="imgCaption">Choose a text from the Text Bank to begin.</figcaption>
+            </figure>
+            <div>
+              <p><strong>Quick predictions</strong> (choose at least one):</p>
+              <div class="flex">
+                <button class="btn small pred">It’s about <em>health</em>.</button>
+                <button class="btn small pred">It’s about <em>people & power</em>.</button>
+                <button class="btn small pred">It’s about <em>beliefs</em>.</button>
+                <button class="btn small pred">It’s <em>strange but true</em>.</button>
+              </div>
+              <p class="hint">Steps unlock only after you select a text.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 2 -->
+      <section id="model" class="card locked">
+        <h2>Model Text</h2>
+        <div class="body model-text" id="text">
+          <p class="hint" id="placeholder">No text loaded yet. Select a text in the Text Bank.</p>
+        </div>
+        <div class="body" id="sourceBox" style="padding-top:0; display:none">
+          <p class="hint"><strong>Source:</strong> <a id="sourceLink" href="#" target="_blank" rel="noopener noreferrer"></a></p>
+        </div>
+      </section>
+
+      <!-- Step 3 -->
+      <section id="gist" class="card locked">
+        <h2>2) Read for Gist</h2>
+        <div class="body">
+          <div class="mcq">
+            <button class="btn" data-answer="false" id="gistA">—</button>
+            <button class="btn" data-answer="true" id="gistB">—</button>
+            <button class="btn" data-answer="false" id="gistC">—</button>
+            <div class="feedback"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 4 -->
+      <section id="work" class="card locked">
+        <h2>3) Work it Out</h2>
+        <div class="body" id="workQs">
+          <p class="hint">These vocabulary/logic questions will load with your chosen text.</p>
+        </div>
+      </section>
+
+      <!-- Step 5 -->
+      <section id="tools" class="card locked">
+        <h2>4) Use Tools (smartly)</h2>
+        <div class="body">
+          <div class="two-col">
+            <div id="glossList">
+              <p class="hint">Open the glossary terms to check meaning. (They’ll update per text.)</p>
+            </div>
+            <div>
+              <button class="btn small" id="toggleHL">Toggle sample highlights</button>
+              <p class="hint">Highlights target key words from this text.</p>
+            </div>
+          </div>
+          <div id="toolsFeedback" class="feedback"></div>
+        </div>
+      </section>
+
+      <!-- Step 6 -->
+      <section id="reflect" class="card locked">
+        <h2>5) Check &amp; Reflect</h2>
+        <div class="body">
+          <div class="mcq">
+            <div class="hint" id="reflectQ">—</div>
+            <button class="btn" data-answer="true" id="reflectCorrect">—</button>
+            <button class="btn" data-answer="false" id="reflectWrong1">—</button>
+            <button class="btn" data-answer="false" id="reflectWrong2">—</button>
+            <div class="feedback"></div>
+          </div>
+          <div class="checklist">
+            <label><input type="checkbox" class="chk">I predicted topic</label>
+            <label><input type="checkbox" class="chk">I read for gist</label>
+            <label><input type="checkbox" class="chk">I guessed meanings</label>
+            <label><input type="checkbox" class="chk">I highlighted key ideas</label>
+            <label><input type="checkbox" class="chk">I wrote a summary</label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 7 -->
+      <section id="challenge" class="card locked">
+        <h2>Challenge &amp; Create</h2>
+        <div class="body">
+          <ol>
+            <li>Think: Is this story believable? What questions remain?</li>
+            <li>Write: Modernize the idea (3–4 lines) or create a short dialogue.</li>
+            <li>Speak: Role-play with a partner.</li>
+          </ol>
+        </div>
+      </section>
+    </div>
+
+    <p class="footer">: ✨✍️ Created by Panagiotis Domvros, English and Drama Teacher, Texts adapted by  Panagiotis Domvros / Copyright of original texts belongs to the authors ✍️✨</p>
+  </div>
+
+  <button id="topBtn">↑ Top</button>
+
+<script>
+  /* ---------- DATA BANK ---------- */
+  const BANK = {
+    /* ======= earlier seven texts (same as previous working version) ======= */
+    poison:{title:"Poison & Antidote",img:"vomit.jpg",caption:"Look at the image. What do you already know?",sourceLabel:"Hyper Stories",sourceUrl:"https://example.com/hype-texts",
+      html:`<p>There was a French city where, during the <span title="5th–15th centuries in Europe">Middle Ages</span>, the women had an odd habit. In the morning, married women would put a very small dose of poison into the breakfast they prepared for their husbands. Later in the evening, when their men returned home, they would quietly give them the antidote. Because the dose was tiny and the antidote followed, it normally caused no harm.</p><p>If a husband stayed away too long and the antidote was delayed, he began to feel sick—nausea, headaches, low mood, even vomiting or shortness of breath. The longer he delayed returning home, the worse he felt. When he finally arrived, his wife gave him the antidote and within minutes he felt better.</p><p>The trick was simple: the men connected their pain with being away from home. The story says this made husbands more careful with family life.</p>`,
+      gistA:"It teaches correct medical treatment.", gistB:"It tells how wives used poison and an antidote to influence husbands.", gistC:"It explains why medieval food was unsafe.",
+      reflectQ:"Why did the wives use this method?", reflectCorrect:"To make husbands believe staying away caused sickness.", reflectWrong1:"To test new medicines.", reflectWrong2:"Because antidotes were free.",
+      keywords:['poison','antidote','nausea','vomiting','trick','family','delayed'],
+      work:[{q:"In this story, an antidote is…",options:["a drug that cancels poison","a spice for breakfast","a punishment"],correct:0},{q:"The men felt ill mainly because…",options:["dangerous jobs","the antidote was late so the poison acted","spoiled food"],correct:1}],
+      glossary:[["antidote","a drug that stops a poison"],["administer","to give medicine"],["symptom","a sign of illness"],["ultimately","in the end; finally"]]
+    },
+    dance:{title:"The Dancing Plague of 1518",img:"dancing.avif",caption:"A mass dance mania in Strasbourg baffled leaders.",sourceLabel:"Britannica — Dancing mania",sourceUrl:"https://www.britannica.com/event/dancing-mania",
+      html:`<p>In July 1518, a woman began dancing in the streets of Strasbourg and could not stop. Within days, dozens joined her; within a month, more than four hundred people were moving frantically without music. City leaders believed “hot blood” caused the fits, so they built a stage and hired musicians to help the dancers “dance it out.” The plan backfired. People collapsed from exhaustion, strokes, and heart failure.</p><p>Only after the dancers were taken to a shrine and separated from the crowds did the crisis fade. Modern historians suggest a psychological explanation: mass psychogenic illness, fueled by stress, hunger, and fear in a troubled city.</p>`,
+      gistA:"It teaches safe dancing.", gistB:"It describes a historical event where hundreds danced uncontrollably.", gistC:"It argues music caused illness.",
+      reflectQ:"What explanation do many historians accept today?", reflectCorrect:"A mass psychogenic illness triggered by stress and hardship.", reflectWrong1:"A new style of music caused it.", reflectWrong2:"It was a normal festival.",
+      keywords:['dance','dancing','mass','stage','shrine','illness','exhaustion'],
+      work:[{q:"Why did the city bring musicians?",options:["to punish dancers","they thought it would cure the problem","for a festival"],correct:1},{q:"Which modern explanation fits best?",options:["mass psychogenic illness","spoiled bread only","royal orders"],correct:0}],
+      glossary:[["mass psychogenic illness","a sickness spread by stress/suggestion"],["exhaustion","extreme tiredness"],["shrine","a holy place"],["backfire","to have the opposite result"]]
+    },
+    animals:{title:"Animals on Trial",img:"animals.avif",caption:"In Europe, courts once tried animals like people.",sourceLabel:"E. P. Evans — The Criminal Prosecution and Capital Punishment of Animals",sourceUrl:"https://archive.org/details/criminalprosecut00evanrich",
+      html:`<p>During the late Middle Ages and Renaissance, European courts sometimes held formal trials for animals. Pigs, cows, goats, and even insects could be accused of crimes. They might receive a lawyer, hear the charges, and face punishment. One famous case from 1386 describes a pig “convicted” of killing a child and executed in a public square.</p><p>When swarms of rats or locusts damaged crops, church courts even issued documents ordering the creatures to leave town or face excommunication. It reflected a worldview in which all creation belonged to a single moral order under God’s law.</p>`,
+      gistA:"It proves animals understand the law.", gistB:"It explains that animals were once tried and punished in real courts.", gistC:"It is about modern animal rights.",
+      reflectQ:"What does this practice show about beliefs at the time?", reflectCorrect:"People saw the whole creation as under divine justice.", reflectWrong1:"Animals wrote the law.", reflectWrong2:"Trials were only for insects.",
+      keywords:['trial','court','lawyer','verdict','punish','excommunication','swarms'],
+      work:[{q:"What does excommunication of insects mean here?",options:["removing church membership","a ritual order telling pests to leave","killing with poison"],correct:1},{q:"Why hold a trial for an animal?",options:["voting rights","belief that all beings were under divine law","crowd entertainment"],correct:1}],
+      glossary:[["excommunication","formal exclusion from church community"],["verdict","a court’s decision"],["counsel","a lawyer"],["worldview","basic beliefs about the world"]]
+    },
+    medicine:{title:"Corpse Medicine",img:"medicine.webp",caption:"For centuries, human remains were used as medicine.",sourceLabel:"Smithsonian Magazine — The Gruesome History of Eating Corpses",sourceUrl:"https://www.smithsonianmag.com/history/gruesome-history-eating-corpses-180951980/",
+      html:`<p>From ancient Rome through the 18th century, Europeans used parts of human bodies as remedies. Powdered Egyptian mummies (mummia) were sold by apothecaries for headaches and stomach problems. Human fat was turned into salves for pain. Some people even drank warm blood after executions, hoping to stop seizures.</p><p>Ground skull—and the moss that grew on it—appeared in many recipes, and England’s King Charles II famously took a skull-based tonic called “The King’s Drops.” Science later replaced these beliefs, and corpse medicine disappeared from respectable practice.</p>`,
+      gistA:"It gives a modern recipe.", gistB:"It describes how human remains were respected remedies in the past.", gistC:"It says only kings used medicine.",
+      reflectQ:"Why did people think corpse medicine worked?", reflectCorrect:"They believed a victim’s life force could heal the living.", reflectWrong1:"Hospitals were illegal.", reflectWrong2:"It tasted good.",
+      keywords:['medicine','mummia','skull','blood','fat','tonic','apothecary'],
+      work:[{q:"What is mummia?",options:["a drink","powder from preserved bodies used as medicine","wrapping cloth"],correct:1},{q:"Why skull powder?",options:["symbolic life force","cheap ingredient","required by law"],correct:0}],
+      glossary:[["mummia","powder made from preserved bodies"],["apothecary","historical pharmacist"],["salve","healing cream"],["tonic","a liquid for health"]]
+    },
+    coffin:{title:"Safety Coffins & Taphophobia",img:"coffin.jpeg",caption:"Coffins with bells and tubes tried to prevent premature burial.",sourceLabel:"Atlas Obscura — Safety Coffins",sourceUrl:"https://www.atlasobscura.com/articles/safety-coffins",
+      html:`<p>News stories and urban legends in the 1700s and 1800s warned of people buried while still alive. This fear—called taphophobia—led inventors to design safety coffins. Some models connected a string from the person’s wrist to a bell above ground. Others added breathing tubes, viewing windows, or spring-loaded lids so a mistaken burial could be reversed.</p><p>Doctors also proposed waiting periods and better ways to confirm death. The devices were rarely used, but they show how technology often grows from powerful emotions—especially fear and love for family.</p>`,
+      gistA:"It explains how to build a coffin.", gistB:"It describes inventions made to stop premature burial during a panic.", gistC:"It argues nobody feared death in the 1800s.",
+      reflectQ:"What problem were safety coffins designed to solve?", reflectCorrect:"The fear of being buried alive (taphophobia).", reflectWrong1:"Faster funerals.", reflectWrong2:"Cheaper coffins.",
+      keywords:['coffin','taphophobia','bell','tube','buried','window','lid','string'],
+      work:[{q:"Taphophobia means…",options:["fear of coffins","fear of being buried alive","fear of bells"],correct:1},{q:"Which is a real feature of a safety coffin?",options:["alarm bell on a wrist string","wheels for rolling","refrigerator"],correct:0}],
+      glossary:[["taphophobia","fear of being buried alive"],["premature","too early"],["air tube","pipe that lets air in/out"],["viewing window","glass panel to see inside"]]
+    },
+    stool:{title:"The Most Intimate Job in the Kingdom",img:"kingdom.jpeg",caption:"The Groom of the Stool had power through private access.",sourceLabel:"Historic UK — The Groom of the Stool",sourceUrl:"https://www.historic-uk.com/HistoryUK/HistoryofBritain/The-Groom-of-the-Stool/",
+      html:`<p>In Tudor and Stuart England, the Groom of the Stool assisted the king in his private chamber. Because the role required total trust and daily access, the Groom became a gatekeeper to royal attention and often gained political influence.</p><p>Courtiers competed for the post not because of the tasks, but because intimate access equals power.</p>`,
+      gistA:"It is about a servant punished.", gistB:"It shows how a bathroom role gave unusual access and influence at court.", gistC:"It explains modern medical practice.",
+      reflectQ:"Why was this job powerful?", reflectCorrect:"It gave private access to the king and influence over decisions.", reflectWrong1:"It paid the highest salary.", reflectWrong2:"It allowed daily public speeches.",
+      keywords:['groom','stool','king','court','access','privy','influence','gatekeeper'],
+      work:[{q:"The Groom’s power mainly came from…",options:["clean uniforms","private access to the king","writing laws"],correct:1},{q:"Which duty fits the role?",options:["managing secret messages","leading the army","judging trials"],correct:0}],
+      glossary:[["privy","private; old word for toilet"],["courtier","a person who serves a king/queen"],["gatekeeper","controls access"],["chamber","a private room"]]
+    },
+    ordeal:{title:"Trial by Ordeal",img:"trial.jpeg",caption:"God’s judgment was sought through tests of fire and water.",sourceLabel:"Britannica — Ordeal (trial)",sourceUrl:"https://www.britannica.com/topic/ordeal-trial",
+      html:`<p>Early medieval courts sometimes asked God to reveal the truth through a trial by ordeal. In the ordeal of fire, the accused carried a hot iron or reached into boiling water to grab a ring. After three days a priest examined the wound: if it healed “cleanly,” the person was declared innocent.</p><p>Another method used blessed water. The bound suspect was lowered into a river: sink and you were received—innocent; float and you were rejected—guilty.</p>`,
+      gistA:"It describes modern forensics.", gistB:"It explains how dangerous rituals once decided guilt or innocence.", gistC:"It proves water always shows the truth.",
+      reflectQ:"How did the ordeal of water supposedly show guilt?", reflectCorrect:"Floating meant rejection by holy water and therefore guilt.", reflectWrong1:"Sinking meant guilt.", reflectWrong2:"Water changed colour.",
+      keywords:['ordeal','trial','iron','boiling','water','sinking','floating','blessed'],
+      work:[{q:"In the ordeal of fire, a ‘clean’ wound meant…",options:["guilt","innocence","no decision"],correct:1},{q:"In the ordeal of water, floating meant…",options:["innocence","guilt","nothing"],correct:1}],
+      glossary:[["ordeal","a painful or difficult test"],["blessed","made holy"],["wound","an injury"],["heal","to become healthy again"]]
+    },
+
+    /* ================= NEW: EXACT USER TEXTS ================= */
+
+    officer:{
+      title:"He Stayed",
+      img:"policeman.jpg",
+      caption:"An officer waits beside the last child outside school.",
+      sourceLabel:"Hyper Stories",
+      sourceUrl:"#",
+      html:`<p>The school was silent, long after the final bell had stopped ringing. The classrooms were empty, the corridors still, and the gates nearly deserted. Yet, in the quiet, one little girl remained. She sat with her backpack at her feet, her gaze lost in the distance, as if waiting for someone who never arrived.</p>
+<p>No teachers walked by. No classmates lingered. No family came rushing in. She was completely alone, small and fragile in a place that had already emptied of life. And then, by chance, an officer passed. He could have walked away, dismissing the scene as something outside his duty. But instead, he chose to stop.</p>
+<p>Without questions or rush, the officer stood beside her. He didn’t demand answers or push her to speak. He simply stayed, a quiet shield of comfort and safety. His patience and silent presence spoke louder than any words. In that moment, he became not just a bystander, but a protector waiting until he was certain that the girl was safe.</p>
+<p>In a world where negativity spreads faster than kindness, this act is worth remembering. Small gestures like these rarely make the headlines, but they carry the power to restore faith in humanity. A moment of care, unnoticed by most, can leave an impact far deeper than we realize.</p>
+<p>Because true heroism doesn’t lie in uniforms or badges—it lies in the heart that chooses compassion over indifference. So here’s to those who stay. To those who protect quietly, without needing witnesses. To those who remind us, through simple choices, that goodness still exists. The world desperately needs more people like this.</p>`,
+      gistA:"It describes a noisy parade at school.",
+      gistB:"It tells how an officer quietly stayed with a girl until she was safe.",
+      gistC:"It argues that rules are more important than people.",
+      reflectQ:"What message does the officer’s behavior send?",
+      reflectCorrect:"Compassionate presence can protect someone and restore trust.",
+      reflectWrong1:"Ignoring problems is better.",
+      reflectWrong2:"Only parents should ever help children.",
+      keywords:["officer","stayed","bystander","protector","silent","presence","kindness","compassion"],
+      work:[
+        {q:"Which sentence BEST captures the main idea?", options:["The officer questioned the girl until she answered.","The officer chose to stay quietly with the girl to keep her safe.","The officer closed the school gate and left."], correct:1},
+        {q:"In the phrase “a quiet shield of comfort and safety,” shield suggests…", options:["a metal object","a strong form of protection","a loud warning"], correct:1}
+      ],
+      glossary:[
+        ["bystander","a person who is present but not directly involved"],
+        ["indifference","not caring about something"],
+        ["linger","to stay somewhere longer than necessary"],
+        ["restore","to bring back (trust/hope)"]
+      ]
+    },
+
+    puppy:{
+      title:"Just Like Me",
+      img:"puppy.jpg",
+      caption:"A toddler without feet meets a puppy missing a paw.",
+      sourceLabel:"Hyper Stories",
+      sourceUrl:"#",
+      html:`<p>In a heartwarming story of friendship, a toddler without feet and a puppy missing a paw have formed an extraordinary bond. Sapphyre Johnson, a three-year-old girl who lost both of her feet at the age of one, was given a special gift—a nine-week-old German Shepherd puppy named Lieutenant Dan, who is also missing a paw.</p>
+<p>Lieutenant Dan had been considered for euthanasia due to his disability, but a dedicated breeder, Karen Riddle, made it her mission to find him a special home. She connected with Sapphyre’s family through Shriner's Hospitals for Children, and when Sapphyre first saw a picture of the puppy, she immediately felt a connection. “That’s my puppy. He’s just like me,” she said, recognizing their shared struggle.</p>
+<p>Their bond was instant, and as an added gesture, Shriner's offered to make a prosthetic foot for Lieutenant Dan, just as they did for Sapphyre. Now, the two are inseparable, living their best lives together. Their story is a reminder that sometimes the best companions come in the most unexpected forms, and disabilities can bring people and animals closer in beautiful ways.</p>`,
+      gistA:"It argues that pets are not helpful for children.",
+      gistB:"It shows how a girl and a puppy with similar disabilities form a strong bond.",
+      gistC:"It explains how to construct a prosthetic leg.",
+      reflectQ:"Why did Sapphyre say, “He’s just like me”?",
+      reflectCorrect:"Because both of them have missing limbs and use prosthetics/help.",
+      reflectWrong1:"Because they are the same age.",
+      reflectWrong2:"Because they both like the same toy.",
+      keywords:["puppy","Sapphyre","prosthetic","euthanasia","bond","hospital","paw","companion"],
+      work:[
+        {q:"Why was Lieutenant Dan matched with Sapphyre?", options:["He could win races.","A breeder wanted a caring home for a disabled puppy who matched Sapphyre’s experience.","Dogs are free at hospitals."], correct:1},
+        {q:"Which sentence expresses the main theme?", options:["Disabilities can connect people and animals in meaningful ways.","Puppies should never be adopted.","Hospitals give pets to all patients."], correct:0}
+      ],
+      glossary:[
+        ["prosthetic","an artificial body part"],
+        ["euthanasia","ending a life to stop suffering"],
+        ["bond","a strong connection between two beings"],
+        ["companion","a friend who spends time with you"]
+      ]
+    },
+
+    bikers:{
+      title:"Highway Guardians",
+      img:"motorcyclists.webp",
+      caption:"Bikers kneel to protect and calm a child on a busy road.",
+      sourceLabel:"Bikers Byte — article link",
+      sourceUrl:"https://bikersbyte.com/bikers-protected-my-screaming-autistic-son-on-highway-while-drivers-honked-and-called-him-crazy/?fbclid=IwY2xjawMpFcNleHRuA2FlbQIxMABicmlkETFaOG03OU1Cd2VDYWFsZTlvAR5igm9bgs6qFEtvxUOq0Forpl6z4p8jZO4BE1onuWyI6xgRY3TH7M96XTBMxQ_aem_2AebeXkyAt1GrkGmytIpgg",
+      html:`<p>Bikers Protected My Screaming Autistic Son On Highway While Drivers Honked And Called Him Crazy</p>
+<p>When an eight-year-old autistic boy named Max had a severe meltdown and ran into traffic on the highway, his mother was met with hostility as other drivers honked, yelled, and filmed the distressed child. A group of twelve bikers intervened, forming a protective circle with their motorcycles around Max. Their leader, Tank, immediately ordered the crowd to stop filming.</p>
+<p>Instead of being intimidating, Tank laid on the asphalt near Max. For three hours, he and the other bikers calmly spoke about the predictable patterns in motorcycle engines, which soothed the boy. It was revealed that many in the group, the "Chrome Guardians MC," had family members with autism and their club was dedicated to autism awareness. They successfully calmed Max and escorted his family to their therapy appointment. The story highlights the profound contrast between the bikers, who showed immense compassion and understanding, and the "normal" onlookers who reacted with cruelty. The Chrome Guardians became a supportive part of Max's life, demonstrating that kindness can be found in the most unexpected places.</p>
+<p>https://bikersbyte.com/bikers-protected-my-screaming-autistic-son-on-highway-while-drivers-honked-and-called-him-crazy/?fbclid=IwY2xjawMpFcNleHRuA2FlbQIxMABicmlkETFaOG03OU1Cd2VDYWFsZTlvAR5igm9bgs6qFEtvxUOq0Forpl6z4p8jZO4BE1onuWyI6xgRY3TH7M96XTBMxQ_aem_2AebeXkyAt1GrkGmytIpgg</p>`,
+      gistA:"It is about a dangerous motorcycle race.",
+      gistB:"It shows bikers protecting and calming a child during a highway crisis.",
+      gistC:"It argues that filming people is always helpful.",
+      reflectQ:"What made the bikers effective helpers in this situation?",
+      reflectCorrect:"They created safety, stayed calm, and used predictable engine talk to soothe Max.",
+      reflectWrong1:"They shouted at drivers and filmed the boy.",
+      reflectWrong2:"They left quickly to avoid traffic.",
+      keywords:["bikers","highway","meltdown","asphalt","predictable","engines","autism","circle","compassion"],
+      work:[
+        {q:"Why did Tank talk about engine patterns?", options:["To teach mechanics.","Predictable sounds can soothe and focus Max.","To impress the crowd."], correct:1},
+        {q:"What was the bikers’ FIRST protective action?", options:["Call the news.","Form a circle with motorcycles to block traffic.","Turn on loud music."], correct:1}
+      ],
+      glossary:[
+        ["meltdown","an overwhelming reaction that may include crying or running away"],
+        ["asphalt","the hard black surface of a road"],
+        ["escort","to go with someone for protection"],
+        ["awareness","understanding and attention to an issue"]
+      ]
+    },
+
+    letter:{
+      title:"The Boy Who Carried the Letter",
+      img:"boy-letter.jpg",
+      caption:"A boy walks alone with a message in wartime France.",
+      sourceLabel:"Hyper Stories",
+      sourceUrl:"#",
+      html:`<p>The Boy Who Carried the Letter – France, 1942</p>
+<p>In a small village in Nazi-occupied France, twelve-year-old Henri Delacroix lived a life of whispered conversations and watchful eyes. His parents were part of the Resistance, though they never told him the details — until one rainy October evening when the knock on the door came.</p>
+<p>A Resistance fighter, pale and bleeding, collapsed in their kitchen. In his hand was a sealed envelope. “It must reach the farm by the river before nightfall,” he gasped. “If it doesn’t… many will die.” The man could no longer stand, and the patrols were tightening their grip on the roads.</p>
+<p>Henri stepped forward. “I can do it,” he said. His mother’s eyes filled with fear, but she nodded.</p>
+<p>Wearing his patched coat and wooden clogs, Henri took the dirt paths instead of the main road. Rain soaked him, and the mud clung to his shoes. Twice, he hid in hedges as German soldiers passed by, their boots pounding the earth. His heart hammered so loudly he was sure they would hear it.</p>
+<p>Near the river, a soldier stopped him. “Where are you going, boy?” Henri shrugged, pretending to chase a stray chicken. The soldier laughed and waved him off. Only when he reached the farm’s barn did he allow himself to breathe. He handed the letter to the farmer’s wife, who read it, nodded gravely, and vanished into the shadows.</p>
+<p>That night, explosions echoed in the distance. The next morning, Henri learned that an ambush had been avoided, dozens of Resistance members saved — all because a boy had walked through the rain with a letter.</p>
+<p>For the rest of his life, Henri never spoke of that night. But in his heart, he carried the knowledge that courage comes in all sizes</p>`,
+      gistA:"It explains postal systems in France.",
+      gistB:"It tells how a 12-year-old carried a life-saving Resistance letter through danger.",
+      gistC:"It argues that soldiers should not use roads.",
+      reflectQ:"Which idea best expresses the theme of the story?",
+      reflectCorrect:"Courage can appear in ordinary people— even a child on a rainy night.",
+      reflectWrong1:"Always take the main road for speed.",
+      reflectWrong2:"Letters are safer than radios.",
+      keywords:["Resistance","letter","patrols","rain","mud","clogs","ambush","courage","soldiers"],
+      work:[
+        {q:"How did Henri avoid suspicion near the river?", options:["He showed his passport.","He pretended to chase a stray chicken.","He ran as fast as possible."], correct:1},
+        {q:"What result shows the letter’s importance?", options:["A market opened.","An ambush was avoided and many were saved.","Henri got new clogs."], correct:1}
+      ],
+      glossary:[
+        ["Resistance","groups who secretly fought against the Nazis"],
+        ["patrol","soldiers who move around to watch an area"],
+        ["ambush","a surprise attack"],
+        ["clogs","shoes with thick wooden soles"]
+      ]
+    }
+  };
+
+  /* ---------- STATE, NAV, SCORE, INTERACTIONS (same as previous working build) ---------- */
+  let currentKey=null, highlighted=false;
+
+  const navBtns=[...document.querySelectorAll('.navbtn')];
+  navBtns.forEach(btn=>{
+    btn.addEventListener('click',()=>{
+      if(btn.classList.contains('locked')) return;
+      const sel=btn.getAttribute('data-goto');
+      document.querySelector(sel)?.scrollIntoView({behavior:'smooth'});
+    });
+  });
+  const sections=[...document.querySelectorAll('section[id]')];
+  const navObs=new IntersectionObserver(entries=>{
+    entries.forEach(entry=>{
+      if(entry.isIntersecting){
+        const id='#'+entry.target.id;
+        navBtns.forEach(b=>b.classList.toggle('active', b.getAttribute('data-goto')===id));
+      }
+    });
+  },{rootMargin:'-55% 0px -40% 0px', threshold:0});
+  sections.forEach(s=>navObs.observe(s));
+
+  let score=0,total=0;
+  const bar=document.getElementById('bar'), scoreEl=document.getElementById('score'), totalEl=document.getElementById('total');
+  function updateBar(){ const p= total? Math.round(score/total*100):0; bar.style.width=p+'%'; scoreEl.textContent=score; totalEl.textContent=total; }
+
+  function mark(btn,correct,fb){
+    if(btn.dataset.done) return;
+    btn.dataset.done='1'; total++;
+    if(correct){ score++; btn.classList.add('good'); if(fb){fb.textContent='Correct!'; fb.className='feedback goodtxt';} }
+    else{ btn.classList.add('bad'); if(fb){fb.textContent='Try again.'; fb.className='feedback badtxt';} }
+    updateBar(); checkUnlocks();
+  }
+  document.addEventListener('click',(e)=>{
+    const btn=e.target.closest('.mcq button'); if(!btn) return;
+    const fb=btn.closest('.mcq').querySelector('.feedback');
+    mark(btn, btn.dataset.answer==='true', fb);
+  });
+
+  document.querySelectorAll('.pred').forEach(b=>b.addEventListener('click',()=>{ b.classList.toggle('good'); checkUnlocks(); }));
+
+  function toggleHighlights() {
+    if(!currentKey) return;
+    const container = document.getElementById('text');
+    const targets = BANK[currentKey].keywords || [];
+    if (!highlighted) {
+      targets.forEach(word => highlightWord(container, word));
+      highlighted = true;
+    } else {
+      container.querySelectorAll('mark.highlight').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+      highlighted = false;
+    }
+  }
+  function highlightWord(container, word) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, null);
+    const nodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.nodeValue.toLowerCase().includes(word.toLowerCase())) nodes.push(node);
+    }
+    nodes.forEach(node => {
+      const regex = new RegExp(`(${word})`, 'gi');
+      const wrapper = document.createElement('span');
+      wrapper.innerHTML = node.nodeValue.replace(regex, '<mark class="highlight">$1</mark>');
+      node.parentNode.replaceChild(wrapper, node);
+    });
+  }
+
+  let toolsUsed=false;
+  const toolsFeedback=document.getElementById('toolsFeedback');
+  document.getElementById('toggleHL').addEventListener('click',()=>{ toggleHighlights(); if(currentKey){toolsUsed=true; toolsFeedback.textContent="Nice! You used highlighting."; toolsFeedback.className='feedback goodtxt';} checkUnlocks(); });
+
+  document.querySelectorAll('.chk').forEach(c=>c.addEventListener('change',()=>{ total++; score++; updateBar(); checkUnlocks(); }));
+
+  function unlock(id){ const sec=document.querySelector(id); if(sec&&sec.classList.contains('locked')){ sec.classList.remove('locked'); document.querySelector('.navbtn[data-goto="'+id+'"]').classList.remove('locked'); } }
+  function lock(id){ const sec=document.querySelector(id); if(sec&&!sec.classList.contains('locked')){ sec.classList.add('locked'); document.querySelector('.navbtn[data-goto="'+id+'"]').classList.add('locked'); } }
+  function checkUnlocks(){
+    const anyPred=[...document.querySelectorAll('.pred.good')].length>0;
+    const hasSel=!!currentKey;
+
+    if(hasSel) unlock('#getready'); else lock('#getready');
+
+    if(anyPred && hasSel){ unlock('#model'); unlock('#gist'); } else { lock('#model'); lock('#gist'); }
+
+    const gistCorrect=!!document.querySelector('#gist .btn.good[data-answer="true"]');
+    if(gistCorrect && hasSel) unlock('#work'); else if(!gistCorrect) lock('#work');
+
+    const workBlocks=[...document.querySelectorAll('#work .mcq')];
+    const workAllCorrect=workBlocks.length>0 && workBlocks.every(bl=>bl.querySelector('.btn.good[data-answer="true"]'));
+    if(workAllCorrect && hasSel) unlock('#tools'); else if(!workAllCorrect) lock('#tools');
+
+    if(toolsUsed && hasSel) unlock('#reflect'); else if(!toolsUsed) lock('#reflect');
+
+    const reflectCorrect=!!document.querySelector('#reflect .btn.good[data-answer="true"]');
+    const checks=[...document.querySelectorAll('#reflect .chk:checked')].length;
+    if((reflectCorrect || checks>=3) && hasSel) unlock('#challenge'); else if(!(reflectCorrect || checks>=3)) lock('#challenge');
+  }
+  updateBar(); checkUnlocks();
+
+  function resetAll(){
+    score=0; total=0; updateBar();
+    document.querySelectorAll('button.good,button.bad').forEach(b=>{b.classList.remove('good','bad'); b.removeAttribute('data-done');});
+    document.querySelectorAll('.feedback').forEach(f=>f.textContent='');
+    document.querySelectorAll('.pred.good').forEach(p=>p.classList.remove('good'));
+    if(highlighted){ const text=document.getElementById('text'); text.querySelectorAll('mark.highlight').forEach(m=>m.replaceWith(document.createTextNode(m.textContent))); highlighted=false; }
+    toolsUsed=false;
+    document.querySelectorAll('.chk').forEach(c=>c.checked=false);
+    ['#getready','#model','#gist','#work','#tools','#reflect','#challenge'].forEach(id=>lock(id));
+    document.querySelector('.navbtn[data-goto="#library"]').classList.add('active');
+    window.scrollTo({top:0,behavior:'smooth'});
+    document.getElementById('text').innerHTML='<p class="hint" id="placeholder">No text loaded yet. Select a text in the Text Bank.</p>';
+    document.getElementById('sourceBox').style.display='none';
+    const img=document.getElementById('modelImg'); img.src=''; img.style.display='none';
+    document.getElementById('imgCaption').textContent='Choose a text from the Text Bank to begin.';
+    document.querySelectorAll('#gist .mcq button').forEach(b=>{b.textContent='—'; b.dataset.answer='false';});
+    document.getElementById('workQs').innerHTML='<p class="hint">These vocabulary/logic questions will load with your chosen text.</p>';
+    document.getElementById('glossList').innerHTML='<p class="hint">Open the glossary terms to check meaning. (They’ll update per text.)</p>';
+    currentKey=null;
+    checkUnlocks();
+  }
+  window.resetAll=resetAll;
+
+  const topBtn=document.getElementById('topBtn');
+  topBtn.addEventListener('click',()=>window.scrollTo({top:0,behavior:'smooth'}));
+  window.addEventListener('scroll',()=>{ topBtn.style.display = window.scrollY>600 ? 'block' : 'none'; });
+
+  const chooser=document.getElementById('chooser');
+  document.getElementById('applyChoice').addEventListener('click',()=>{ if(chooser.value){ loadText(chooser.value);} });
+  document.querySelectorAll('.cardlet .use').forEach(btn=>{
+    btn.addEventListener('click',()=>loadText(btn.closest('.cardlet').dataset.key));
+  });
+
+  function loadText(key){
+    const item=BANK[key];
+    if(!item) return;
+    currentKey=key;
+
+    const img=document.getElementById('modelImg');
+    img.src=item.img; img.style.display='block';
+    document.getElementById('imgCaption').textContent=item.caption;
+
+    const text=document.getElementById('text'); text.innerHTML=item.html;
+
+    const sb=document.getElementById('sourceBox'); const sl=document.getElementById('sourceLink');
+    sl.textContent=item.sourceLabel; sl.href=item.sourceUrl; sb.style.display='block';
+
+    highlighted=false;
+
+    const gA=document.getElementById('gistA'), gB=document.getElementById('gistB'), gC=document.getElementById('gistC');
+    gA.innerHTML=item.gistA+' <span class="tag">A</span>';
+    gB.innerHTML=item.gistB+' <span class="tag">B</span>';
+    gC.innerHTML=item.gistC+' <span class="tag">C</span>';
+    [gA,gB,gC].forEach(b=>{ b.classList.remove('good','bad'); b.removeAttribute('data-done'); b.dataset.answer='false'; });
+    gB.dataset.answer='true';
+    document.querySelector('#gist .feedback').textContent='';
+
+    const workBox=document.getElementById('workQs'); workBox.innerHTML='';
+    (item.work||[]).forEach(w=>{
+      const block=document.createElement('div'); block.className='mcq';
+      const prompt=document.createElement('div'); prompt.className='hint'; prompt.textContent=w.q; block.appendChild(prompt);
+      w.options.forEach((opt,idx)=>{ const b=document.createElement('button'); b.className='btn'; b.dataset.answer=(idx===w.correct)+''; b.textContent=opt; block.appendChild(b); });
+      const fb=document.createElement('div'); fb.className='feedback'; block.appendChild(fb);
+      workBox.appendChild(block);
+    });
+
+    const gl=document.getElementById('glossList'); gl.innerHTML='';
+    (item.glossary||[]).forEach(([term,def])=>{
+      const d=document.createElement('details'); d.className='glossary';
+      const s=document.createElement('summary'); s.textContent=term; d.appendChild(s);
+      const p=document.createElement('p'); p.textContent=def; d.appendChild(p);
+      gl.appendChild(d);
+      d.addEventListener('toggle',()=>{ if(d.open){ toolsUsed=true; const tf=document.getElementById('toolsFeedback'); tf.textContent="Good job! You used the glossary."; tf.className='feedback goodtxt'; checkUnlocks(); }});
+    });
+
+    document.getElementById('reflectQ').textContent=item.reflectQ;
+    const rC=document.getElementById('reflectCorrect'), r1=document.getElementById('reflectWrong1'), r2=document.getElementById('reflectWrong2');
+    rC.textContent=item.reflectCorrect; r1.textContent=item.reflectWrong1; r2.textContent=item.reflectWrong2;
+    [rC,r1,r2].forEach(b=>{ b.classList.remove('good','bad'); b.removeAttribute('data-done'); });
+    rC.dataset.answer='true'; r1.dataset.answer='false'; r2.dataset.answer='false';
+    document.querySelector('#reflect .feedback').textContent='';
+
+    toolsUsed=false;
+    ['#getready','#model','#gist','#work','#tools','#reflect','#challenge'].forEach(id=>lock(id));
+    unlock('#getready');
+    document.querySelector('#getready').scrollIntoView({behavior:'smooth'});
+    checkUnlocks();
+  }
+</script>
+</body>
+</html>
